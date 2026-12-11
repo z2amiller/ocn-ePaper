@@ -102,7 +102,7 @@ do (the FR2422 has the same internal channels and calibration addresses):
 
 The status line also settles which way up the panel is, which 00:00 alone doesn't. The stored screen reads
 portrait, with the MAGNET DISABLE end at the bottom: the stopped time across the top, a placeholder for a
-graphic, and the battery gauge and voltage.
+graphic ([yours, if you like](#a-graphic-on-the-stored-screen)), and the battery gauge and voltage.
 
 **Drawing without a frame buffer.** The panel's frame is 250 × 122 pixels, 3.8 KB, more than the FR2422's
 2 KB of RAM. `render.c` computes each 16-byte RAM row as it is sent, straight from the digits' geometry; the
@@ -156,6 +156,7 @@ make FAST=1 START=9958 flash      # test build: one count a second from 99:58; s
 make FULL_EVERY=10 flash          # ten partial updates between full refreshes instead of five
 make preview DIGITS=1234 VBAT=298 TEMP=17   # draw the counting screen on the Mac: build/preview.pbm
 make preview DIGITS=4207 VBAT=286 STORED=1  # the stored screen, stopped at 42:07
+make LOGO=path/to/logo.h flash    # your own graphic on the stored screen (see below)
 make DIAG=1 flash                 # log each panel update in backup memory...
 make DIAG=1 readlog               # ...and read it back (halts the chip: power-cycle afterwards)
 make DIAG=1 LOOP=1 flash          # full refreshes back to back, for metering the booster
@@ -172,7 +173,8 @@ through a cut JP1 (wiring in `tools/ppk.py`); `--volts` is then the cell's own v
 .venv/bin/python tools/ppk.py --summarize night   # the report again, from the CSVs
 ```
 
-Each variant builds into its own folder under `build/`; use `make -B` after changing `EXTRA`.
+Each variant builds into its own folder under `build/`; use `make -B` after changing `EXTRA` or
+switching to a different `LOGO` file.
 
 - **After flashing, power-cycle the board.** The panel shows its first screen straight away, but the chip
   stays in the debugger's session after DSLite finishes, and in that state it doesn't wake from LPM3.5: it
@@ -198,6 +200,53 @@ Each variant builds into its own folder under `build/`; use `make -B` after chan
   reflowing again; check DS2 pin 8 (BS1) to ground too, since a floating BS1 selects 3-wire SPI.
 - `FAST=1` counts once a second, as far as the panel keeps up: a full refresh takes longer than a second, so
   the count falls behind the clock around them.
+
+## A graphic on the stored screen
+
+`make LOGO=path/to/logo.h flash` draws a graphic of your own where the stored screen has its hatched
+placeholder, in black, white and one grey. Add `LOGO=` to `make preview STORED=1` to see it on the Mac first, as
+`build/preview.pgm`. The file can live anywhere, so artwork can stay out of this repo. Without `LOGO=` the
+build is the same as ever.
+
+The file is a C header that defines three things, which `src/render.c` includes:
+
+- `LOGO_W` and `LOGO_H`: the size in pixels, as the stored screen is read (portrait). The graphic is centred on
+  the placeholder, which is 110 × 137.
+- `logo[]`: the picture, as `static const uint8_t`. The rows follow each other from the top, and nothing marks
+  where one ends.
+
+Each row is a count and then that many runs of pixels, left to right, one byte per run:
+
+| Byte | Meaning |
+|---|---|
+| first | how many runs follow (0 for a blank row) |
+| `0x00` + length | a run of white |
+| `0x40` + length | a run of grey |
+| `0x80` + length | a run of black |
+
+A length is 1 to 63 pixels; split anything longer into more runs. White at the end of a row can be left out.
+There must be exactly `LOGO_H` rows. This one is a 20 × 6 black box with a grey middle and a tab under it:
+
+```c
+#define LOGO_W 20
+#define LOGO_H 6
+static const uint8_t logo[] = {
+    1, 0x94,                // 20 black
+    3, 0x82, 0x50, 0x82,    // 2 black, 16 grey, 2 black
+    3, 0x82, 0x50, 0x82,
+    1, 0x94,
+    0,                      // blank
+    2, 0x05, 0x8A,          // 5 white, 10 black
+};
+```
+
+There's room for about 2,000 bytes of picture. Flat shapes are small: one of 110 × 115 pixels took 643 bytes.
+Photos and dithering won't fit, and the link fails if a picture is too big.
+
+**The grey** is a second pass after the stored screen's full refresh. The refresh draws the grey pixels white,
+then a short pulse darkens just those, so everything else keeps the panel's own temperature-corrected waveform.
+`GREY=` sets the pulse's length in frames of about 10 ms. The default, 1, gives a light grey at room temperature,
+and higher is darker. It isn't corrected for temperature, so expect it lighter in the cold.
 
 ## License
 

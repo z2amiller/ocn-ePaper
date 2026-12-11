@@ -22,6 +22,13 @@
 #define FLIP 0
 #endif
 
+// `make LOGO=<file>` puts a graphic where the stored screen's placeholder goes. The file defines LOGO_W, LOGO_H
+// and logo[]: for each row from the top, a count and then that many runs of one byte each, left to right, the
+// level in the top two bits (0 white, 1 grey, 2 black) and the length in the rest. The end of a row is white.
+#ifdef LOGO
+#include LOGO
+#endif
+
 #define W   250             // landscape width (columns), portrait height (rows)
 #define H   EPD_VISIBLE     // landscape height (rows), portrait width (columns)
 
@@ -293,6 +300,19 @@ static void stored_row(const struct screen *s, int16_t y, uint8_t *out)
     if ((y >= small.dot1_y && y < small.dot1_y + small.dot) || (y >= small.dot2_y && y < small.dot2_y + small.dot)) {
         sblack(out, small.colon_x, small.colon_x + small.dot - 1);
     }
+#ifdef LOGO
+    v = y - ((PH_Y0 + PH_Y1 + 1) - LOGO_H) / 2;
+    if (v >= 0 && v < LOGO_H) {
+        const uint8_t *p = logo;
+        while (v--) p += 1 + *p;                                // past the rows above
+        int16_t x = (H - LOGO_W) / 2;
+        for (uint8_t n = *p++; n; n--, p++) {
+            uint8_t level = *p >> 6, len = *p & 63;
+            if (level == 2 || (level && s->stored == 2)) sblack(out, x, x + len - 1);
+            x += len;
+        }
+    }
+#else
     if (y >= PH_Y0 && y <= PH_Y1) {                             // placeholder: two-pixel outline, 45-degree hatching
         if (y < PH_Y0 + 2 || y > PH_Y1 - 2) {
             sblack(out, PH_X0, PH_X1);
@@ -304,6 +324,7 @@ static void stored_row(const struct screen *s, int16_t y, uint8_t *out)
             }
         }
     }
+#endif
     v = y - P_STAT_Y;
     if (s->vbat_cv && v >= 0 && v < 7 * S) {
         uint8_t g[5];

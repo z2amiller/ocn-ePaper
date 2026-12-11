@@ -130,6 +130,38 @@ static void write_ram(uint8_t ram, const struct screen *s)
     end();
 }
 
+#ifdef LOGO
+#ifndef GREY
+#define GREY 1                          // length of the grey pulse, in frames of about 10 ms: more is darker
+#endif
+
+// Turns the graphic's grey pixels from white to grey, straight after a full refresh has drawn them white. The
+// refresh left both RAMs holding the picture, and the pair of bits picks a pixel's waveform: 3 for white (1, 1)
+// and 0 for black (0, 0). Clearing just the greys in 0x24 gives them waveform 2 to themselves. Here that's a
+// short pulse towards white, which does nothing to a white pixel but balances the charge, then the same towards
+// black; the others are all zeros, so nothing else is driven and the rest of the picture keeps what the panel's
+// own temperature-corrected waveform drew. The voltages are still the ones that refresh loaded.
+static uint8_t grey_pass(const struct screen *now)
+{
+    struct screen s = *now;
+    s.stored = 2;                                // the greys as black
+    write_ram(0x24, &s);
+    begin(0x32);                                 // waveform table, 153 bytes
+    for (uint8_t i = 0; i < 153; i++) {
+        uint8_t b = 0;
+        if (i == 24) b = 0x90;                   // waveform 2, group 0: phase A white-going, B black-going
+        if (i == 60 || i == 61) b = GREY;        // group 0: the length of phases A and B
+        if (i == 144) b = 0x44;                  // group 0: about 100 frames a second
+        spi_byte(b);
+    }
+    end();
+    CMD(0x22, 0xC7);                             // clock + analog on, mode 1 with that table, off
+    CMD0(0x20);
+    __delay_cycles(800);                         // ~100 us for BUSY to rise
+    return wait_busy(BUSY_PART_TICKS);
+}
+#endif
+
 // Hardware reset: the way out of deep sleep, and a known state after the panel's own power-up.
 static void reset_panel(void)
 {
@@ -193,6 +225,9 @@ uint8_t epd_show(const struct screen *old, const struct screen *now, uint8_t ful
         DG[10] = (uint8_t)(ok1 | (ok2 << 1) | (ok3 << 2));
         DG[11] = (uint8_t)(DG[11] + 1);
     }
+#ifdef LOGO
+    if (now->stored && full && ok3) ok3 = grey_pass(now);
+#endif
     uint8_t ok = ok1 & ok2 & ok3;
     CMD(0x10, 0x03);                             // deep sleep mode 2: 1 uA typ, RAM not kept (rewritten every
                                                  // update anyway); the RAM-keeping sleep is 20 uA. BUSY stays high.
