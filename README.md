@@ -164,9 +164,11 @@ holes, labelled 3V, R, T and GND on both sides, that stays empty.
    | T | SBW TST |
    | GND | GND |
 
-4. **Flash the firmware.** The [firmware README](firmware/README.md) has the build and a `make flash` that
-   uses DSLite from TI's Code Composer Studio; TI UniFlash works too, with the MSP430FR2422 and the
-   LaunchPad's eZ-FET as the connection.
+4. **Flash the firmware.** The first time, [install the toolchain](firmware/README.md#toolchain-macos): TI's
+   Code Composer Studio, which includes the flasher, and the compiler. Those steps are for a Mac. Then, in
+   Terminal, run `make flash` in the `firmware/` folder. The [firmware README](firmware/README.md#use) has the
+   other build options. TI UniFlash works too, with the MSP430FR2422 and the LaunchPad's eZ-FET as the
+   connection.
 5. **Power-cycle the board after flashing.** It shows its first screen straight away, but stays in the
    debugger's session, where it won't count or see the magnet, until the LaunchPad's USB is unplugged and
    plugged in again.
