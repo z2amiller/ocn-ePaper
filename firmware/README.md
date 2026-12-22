@@ -135,11 +135,47 @@ clock locked to the crystal, on eUSCI_A0's default pins, transmit only.
 
 ## Toolchain (macOS)
 
-The same as ocn-LCD's:
-- **Compiler:** TI/Mitto msp430-gcc 9.3.1.11 in `~/ti/msp430-gcc` (x86_64, under Rosetta 2).
-- **Device headers and linker scripts:** TI's msp430-gcc support files in `~/ti/msp430-gcc-support-files/include`.
-- **Flasher:** DSLite from Code Composer Studio, at `/Applications/ti/ccs2101/ccs/ccs_base/DebugServer/bin/DSLite`.
-- **PPK2 (optional):** `uv venv .venv && uv pip install --python .venv/bin/python ppk2-api numpy`, in this folder.
+The same as ocn-LCD's. TI's tools are Intel programs, which an Apple Silicon Mac runs through Rosetta 2.
+
+**1. The flasher.** Install [Code Composer Studio](https://www.ti.com/tool/CCSTUDIO) with its MSP430 support. It
+includes DSLite, TI's command-line flasher; there is nothing separate to install for it. The Makefile looks for
+version 21.0.1, at `/Applications/ti/ccs2101/ccs/ccs_base/DebugServer/bin/DSLite`. For another version, give
+`make` its path with `DSLITE=`.
+
+**2. Apple's command-line tools and Rosetta**, for `make`, `git` and running TI's tools. Skip either one if the
+Mac says it's already installed:
+
+```
+xcode-select --install
+softwareupdate --install-rosetta
+```
+
+**3. The compiler and the device files**, msp430-gcc 9.3.1.11 and its support files 1.212, about 100 MB from TI's
+[MSP430-GCC page](https://www.ti.com/tool/MSP430-GCC-OPENSOURCE). They go in `~/ti`, where the Makefile looks:
+
+```
+mkdir -p ~/ti && cd ~/ti
+TI_DL=https://dr-download.ti.com/software-development/ide-configuration-compiler-or-debugger/MD-LlCjWuAbzH/9.3.1.2
+curl -LO $TI_DL/msp430-gcc-9.3.1.11_macos.tar.bz2
+curl -LO $TI_DL/msp430-gcc-support-files-1.212.zip
+tar -xjf msp430-gcc-9.3.1.11_macos.tar.bz2
+unzip -q msp430-gcc-support-files-1.212.zip
+ln -s msp430-gcc-9.3.1.11_macos msp430-gcc
+```
+
+Use these archives rather than TI's all-in-one macOS installer for the compiler, which hangs on macOS 26.
+
+**4. This firmware:**
+
+```
+git clone https://github.com/z2amiller/ocn-ePaper.git
+cd ocn-ePaper/firmware
+make
+```
+
+`make` ends by printing the size of the build, about 5.1 KB. Then wire up the board and `make flash`.
+
+**PPK2 (optional):** `uv venv .venv && uv pip install --python .venv/bin/python ppk2-api numpy`, in this folder.
 
 Other locations work too: set `TI=`, `GCC=`, `SUPPORT=` or `DSLITE=` on the `make` command line.
 
