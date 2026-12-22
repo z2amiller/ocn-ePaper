@@ -42,3 +42,6 @@ jlcpcb/*.zip
 
 # Python bytecode
 __pycache__/
+
+# KiCad local history
+.history/
