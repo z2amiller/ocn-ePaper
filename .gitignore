@@ -39,3 +39,6 @@ fp-info-cache
 
 # kicad-jlcpcb-tools schematic backups
 jlcpcb/*.zip
+
+# Python bytecode
+__pycache__/
